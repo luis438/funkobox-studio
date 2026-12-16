@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FunkoBox Studio Web</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header class="brand">
+      <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><polygon points="8,2 32,2 38,8 38,32 32,38 8,38 2,32 2,8" fill="#ff4f8b"/><text x="20" y="27" font-family="Impact,sans-serif" font-size="17" text-anchor="middle" fill="#fff">FB</text></svg>
+      <div><h1>FunkoBox Studio</h1><small>Troqueles imprimibles 1:1</small></div>
+    </header>
+
+    <!-- 1 TAMAÑO -->
+    <details class="acc" open>
+      <summary><b>1</b> Tamaño</summary>
+      <div class="body">
+        <div class="chips" id="presets">
+          <button data-preset="std" class="on">Estándar 4"<small>115×160×90</small></button>
+          <button data-preset="pocket">Pocket / Mini<small>65×95×50</small></button>
+          <button data-preset="big">6-Inch / Grande<small>165×205×140</small></button>
+          <button data-preset="duo">2-Pack / Dúo<small>205×160×90</small></button>
+          <button data-preset="custom">Personalizado<small>mm</small></button>
+        </div>
+        <div class="grid4">
+          <label>Ancho<input type="number" data-k="W" min="30" max="400" step="1"></label>
+          <label>Alto<input type="number" data-k="H" min="40" max="400" step="1"></label>
+          <label>Prof.<input type="number" data-k="D" min="20" max="300" step="1"></label>
+          <label>Pestaña<input type="number" data-k="tab" min="5" max="30" step="1"></label>
+        </div>
+        <p class="hint">Valores en milímetros. Para dúos usa «2-Pack».</p>
+      </div>
+    </details>
+
+    <!-- 2 PERSONAJES -->
+    <details class="acc" open>
+      <summary><b>2</b> Personaje(s)</summary>
+      <div class="body">
+        <div class="seg" data-seg="mode">
+          <button data-val="single" class="on">Individual</button><button data-val="duo">Dúo</button>
+        </div>
+        <div data-when="mode=duo" class="seg sub" data-seg="duoSrc">
+          <button data-val="joint" class="on">Imagen conjunta</button><button data-val="sep">Dos imágenes</button>
+        </div>
+
+        <div data-when="mode=single"><div class="slot" data-slot="S"><span class="lbl">Personaje</span></div></div>
+        <div data-when="mode=duo;duoSrc=joint"><div class="slot" data-slot="J"><span class="lbl">Dúo (imagen única)</span></div></div>
+        <div data-when="mode=duo;duoSrc=sep">
+          <div class="slot" data-slot="A"><span class="lbl">Personaje A</span></div>
+          <div class="slot" data-slot="B"><span class="lbl">Personaje B</span></div>
+          <label class="row"><span>Separación</span><input type="range" data-k="gap" min="-40" max="40" step="1"><output data-out="gap" data-unit="%"></output></label>
+          <label class="row"><span>Altura B</span><input type="range" data-k="relH" min="50" max="150" step="1"><output data-out="relH" data-unit="%"></output></label>
+        </div>
+
+        <h4>Recorte automático</h4>
+        <label class="chk"><input type="checkbox" data-k="removeBg"> Quitar fondo sólido (desde los bordes)</label>
+        <label class="row"><span>Tolerancia</span><input type="range" data-k="tol" min="2" max="80" step="1"><output data-out="tol"></output></label>
+        <label class="chk"><input type="checkbox" data-k="trim"> Auto-recorte al contorno</label>
+
+        <h4>Encuadre</h4>
+        <label class="row"><span>Escala frente</span><input type="range" data-k="fScale" min="40" max="150" step="1"><output data-out="fScale" data-unit="%"></output></label>
+        <label class="row"><span>Desplaz. X</span><input type="range" data-k="fDx" min="-50" max="50" step="1"><output data-out="fDx" data-unit="%"></output></label>
+        <label class="row"><span>Desplaz. Y</span><input type="range" data-k="fDy" min="-50" max="50" step="1"><output data-out="fDy" data-unit="%"></output></label>
+        <label class="row"><span>Escala laterales</span><input type="range" data-k="sScale" min="40" max="150" step="1"><output data-out="sScale" data-unit="%"></output></label>
+        <button class="ghost" id="resetFrame">Restablecer encuadre</button>
+      </div>
+    </details>
+
+    <!-- 3 ESTILO -->
+    <details class="acc" open>
+      <summary><b>3</b> Estilo y textos</summary>
+      <div class="body">
+        <label class="fld">Nombre<input type="text" data-k="title" maxlength="40"></label>
+        <div class="grid2">
+          <label class="fld">Categoría<input type="text" data-k="category" list="cats" maxlength="16"></label>
+          <label class="fld">Número<input type="text" data-k="number" maxlength="4"></label>
+        </div>
+        <datalist id="cats"><option>ANIMATION</option><option>HEROES</option><option>CUSTOM</option><option>MOVIES</option><option>GAMES</option><option>ANIME</option><option>MUSIC</option></datalist>
+        <label class="fld">Subtítulo (reverso)<input type="text" data-k="subtitle" maxlength="40"></label>
+        <h4>Colores</h4>
+        <div class="grid3">
+          <label class="clr">Primario<input type="color" data-k="col.P"></label>
+          <label class="clr">Secundario<input type="color" data-k="col.S"></label>
+          <label class="clr">Fondo<input type="color" data-k="col.B"></label>
+        </div>
+        <h4>Estilo de fondo</h4>
+        <div class="styles" data-seg="bgStyle">
+          <button data-val="gradient" class="on"><i class="sw s1"></i>Degradado</button>
+          <button data-val="pattern"><i class="sw s2"></i>Patrón</button>
+          <button data-val="classic"><i class="sw s3"></i>Marco clásico</button>
+          <button data-val="solid"><i class="sw s4"></i>Sólido</button>
+        </div>
+        <h4>Vista</h4>
+        <label class="chk"><input type="checkbox" data-k="guides"> Mostrar guías de corte/doblez (también al exportar)</label>
+        <label class="chk"><input type="checkbox" data-k="acetate"> Reflejo de acetato (solo vista previa)</label>
+      </div>
+    </details>
+
+    <!-- 4 IMPRESIÓN -->
+    <details class="acc" open>
+      <summary><b>4</b> Impresión / Hojas</summary>
+      <div class="body">
+        <div class="grid2">
+          <label class="fld">Papel<select data-k="paper"><option value="letter">Carta</option><option value="a4">A4</option></select></label>
+          <label class="fld">Orientación<select data-k="orient"><option value="auto">Automática</option><option value="portrait">Vertical</option><option value="landscape">Horizontal</option></select></label>
+        </div>
+        <h4>Pegazones entre hojas</h4>
+        <label class="chk"><input type="checkbox" data-k="glueTabs"> Pestañas físicas de pegado entre hojas</label>
+        <div data-when="glueTabs=true"><label class="row"><span>Ancho pestaña</span><input type="range" data-k="tabW" min="8" max="20" step="1"><output data-out="tabW" data-unit=" mm"></output></label></div>
+        <div data-when="glueTabs=false"><label class="row"><span>Solape clásico</span><input type="range" data-k="overlap" min="0" max="25" step="1"><output data-out="overlap" data-unit=" mm"></output></label></div>
+        <h4>División de cuadrícula</h4>
+        <label class="chk"><input type="checkbox" data-k="tiles"> Mostrar cuadrícula de hojas y pestañas en la vista</label>
+        <label class="chk"><input type="checkbox" data-k="smartCut"> Evitar cortar caras, ventanas y textos</label>
+        <label class="chk"><input type="checkbox" data-k="safeCut"> Permitir hoja extra para no partir caras</label>
+        <label class="row"><span>Desplaz. X</span><input type="range" data-k="cutOffX" min="-60" max="60" step="1"><output data-out="cutOffX" data-unit=" mm"></output></label>
+        <label class="row"><span>Desplaz. Y</span><input type="range" data-k="cutOffY" min="-60" max="60" step="1"><output data-out="cutOffY" data-unit=" mm"></output></label>
+        <button class="ghost" id="resetCuts">Restablecer desplazamiento de cortes</button>
+        <p class="hint">Verde = pliegue · Ámbar = margen seguro · Naranja = cruza diseño.</p>
+        <div id="summary" class="summary"></div>
+        <button class="primary" id="btnPdf">Exportar PDF multipágina (1:1, 300 DPI)</button>
+        <button class="ghost" id="btnPng">Exportar PNG alta resolución (300 DPI)</button>
+        <p class="hint">Imprime al 100 % («tamaño real», sin ajustar a página) y verifica la regla de 50 mm.</p>
+      </div>
+    </details>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <div class="seg tabs" id="viewTabs"><button data-view="flat" class="on">Plantilla plana</button><button data-view="3d">Vista 3D armada</button></div>
+      <span id="dims" class="dims"></span>
+      <div class="spacer"></div>
+      <div id="zoomCtl" class="zoom">
+        <button id="zOut" title="Alejar">−</button><span id="zVal">100%</span><button id="zIn" title="Acercar">+</button><button id="zFit">Ajustar</button><button id="z100">1:1</button>
+      </div>
+      <div id="rotCtl" class="zoom" hidden>
+        <button data-rot="front">Frente</button><button data-rot="back">Atrás</button><button data-rot="left">Izq.</button><button data-rot="right">Der.</button><button data-rot="top">Tapa</button>
+      </div>
+    </div>
+    <div id="viewport" class="stage"><div id="layer"></div></div>
+    <div id="selbar" hidden>
+      <b id="selName"></b>
+      <select id="selTarget" hidden title="Objetivo"><option value="all">Conjunto</option><option value="A">Personaje A</option><option value="B">Personaje B</option></select>
+      <span class="g"><button data-op="rot-90" title="Girar -90°">⟲ 90°</button><button data-op="rot90" title="Girar +90°">⟳ 90°</button><button data-op="rot180" title="Girar 180°">180°</button><input id="selAngle" type="number" step="5" title="Ángulo libre">°</span>
+      <span class="g"><button data-op="fh" title="Voltear horizontal">⇄</button><button data-op="fv" title="Voltear vertical">⇅</button></span>
+      <span class="g"><button data-op="s-" title="Reducir">−</button><input id="selScale" type="number" min="10" max="400" step="5" title="Escala">%<button data-op="s+" title="Ampliar">+</button></span>
+      <span class="g"><button data-nudge="-1,0">←</button><button data-nudge="0,-1">↑</button><button data-nudge="0,1">↓</button><button data-nudge="1,0">→</button></span>
+      <label class="chk"><input type="checkbox" id="selAll"> Todas las caras</label>
+      <button data-op="reset">Restablecer</button><button data-op="close" title="Deseleccionar (Esc)">✕</button>
+    </div>
+    <div id="scene" class="stage" hidden><div id="box"></div><div class="hint3d">Arrastra para girar · rueda para zoom</div></div>
+    <div id="busy" hidden><div><div class="spin"></div><p id="busyTxt">Procesando…</p></div></div>
+  </main>
+</div>
+<script src="brand-logo.js"></script>
+<script src="qr-code.js"></script>
+<script src="dieline-svg.js"></script>
+<script src="image-processor.js"></script>
+<script src="pdf-exporter.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
