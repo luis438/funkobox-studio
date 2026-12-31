@@ -80,3 +80,10 @@ main{display:flex;flex-direction:column;min-width:0;position:relative}
 #selbar input[type=number]{width:58px;padding:4px 6px}
 #selbar select{width:auto;padding:4px 6px}
 #selbar b{color:var(--acc)}
+.font-drop{border:1px dashed #3a3e5c;border-radius:9px;background:var(--panel2);color:var(--txt);text-align:center;padding:8px;cursor:pointer;font-size:12px}
+.font-drop:hover,.font-drop.drag{border-color:var(--acc);background:#2a1d2e}
+.font-chips{display:flex;flex-wrap:wrap;gap:6px}
+.font-chips:empty{display:none}
+.fchip{display:inline-flex;align-items:center;gap:6px;background:#12131c;border:1px solid var(--line);border-radius:8px;padding:4px 8px;color:var(--txt);font-size:11.5px}
+.fchip button{background:none;border:0;color:var(--mut);cursor:pointer;padding:0;font-size:13px;line-height:1}
+.fchip button:hover{color:var(--acc)}

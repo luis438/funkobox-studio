@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-  const IP = window.ImageProcessor, DS = window.DielineSVG, PX = DS.PX;
+  const IP = window.ImageProcessor, DS = window.DielineSVG, FM = window.FontManager, PX = DS.PX;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
   const PRESETS = {
@@ -18,6 +18,7 @@
     removeBg: true, tol: 28, trim: true, gap: -6, relH: 100,
     fScale: 100, fDx: 0, fDy: 0, sScale: 100,
     title: 'SUPER HERO', subtitle: 'Collectible vinyl figure', category: 'ANIMATION', number: '01',
+    fontTitle: 'impact', fontBody: 'segoe', fontTitleSpec: null, fontBodySpec: null,
     col: { P: '#2a5bd7', S: '#ff4f8b', B: '#ffe9a8' }, bgStyle: 'gradient',
     guides: true, acetate: true, tiles: false,
     paper: 'letter', orient: 'auto', overlap: 12, smartCut: true, glueTabs: true, tabW: 12, safeCut: false, cutOffX: 0, cutOffY: 0, art: null, view: 'flat'
@@ -50,6 +51,7 @@
       const out = $(`[data-out="${k}"]`); if (out) out.textContent = v + (out.dataset.unit || '');
       if (SIZE_KEYS.includes(k)) { S.preset = 'custom'; markPreset(); }
       if (k === 'glueTabs') updateVisibility();
+      if (k === 'fontTitle' || k === 'fontBody') { onFontChange(k, v); return; }
       PIPE_KEYS.includes(k) ? schedulePipe() : scheduleRender();
     });
   });
@@ -274,6 +276,85 @@
     if (flat) requestAnimationFrame(fit);
   }));
 
+  /* ---------- tipografía (catálogo + fuentes importadas) ---------- */
+  const setFontStatus = msg => {
+    const el = $('#fontStatus');
+    el.textContent = msg || ''; el.hidden = !msg;
+  };
+  function syncFontSpecs() {
+    S.fontTitleSpec = FM.resolve(S.fontTitle, 'impact');
+    S.fontBodySpec = FM.resolve(S.fontBody, 'segoe');
+  }
+  function populateFontSelects() {
+    const locals = FM.BUILTIN.filter(f => f.group === 'local');
+    const webs = FM.BUILTIN.filter(f => f.group === 'web');
+    const customs = FM.listCustom();
+    const grp = (lbl, list) => list.length
+      ? `<optgroup label="${lbl}">${list.map(x => `<option value="${x.id}">${x.label.replace(/</g, '&lt;')}</option>`).join('')}</optgroup>`
+      : '';
+    const html = grp('Clásicas locales (offline)', locals) + grp('Especiales (Web / Google Fonts)', webs) + grp('Importadas por ti', customs);
+    $('#selFontTitle').innerHTML = html;
+    $('#selFontBody').innerHTML = html;
+    $('#selFontTitle').value = S.fontTitle;
+    $('#selFontBody').value = S.fontBody;
+
+    const chips = $('#customFonts');
+    chips.innerHTML = '';
+    customs.forEach(c => {
+      const chip = document.createElement('span');
+      chip.className = 'fchip';
+      const txt = document.createElement('span');
+      txt.textContent = c.label;
+      txt.style.fontFamily = c.family;
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.title = 'Quitar fuente'; btn.textContent = '✕';
+      btn.addEventListener('click', () => {
+        FM.removeCustom(c.id);
+        if (S.fontTitle === c.id) S.fontTitle = 'impact';
+        if (S.fontBody === c.id) S.fontBody = 'segoe';
+        populateFontSelects(); syncFontSpecs(); scheduleRender();
+      });
+      chip.append(txt, btn); chips.appendChild(chip);
+    });
+  }
+  async function onFontChange(k, id) {
+    syncFontSpecs(); scheduleRender();
+    const entry = FM.BUILTIN.find(x => x.id === id);
+    if (entry && entry.group === 'web') {
+      setFontStatus(`Cargando ${entry.label}…`);
+      const res = await FM.ensureLoaded(id);
+      if (S[k] === id) {
+        syncFontSpecs(); scheduleRender();
+        setFontStatus(res.ok ? '' : `Sin conexión: usando fuente alternativa para ${entry.label}.`);
+      }
+    } else setFontStatus('');
+  }
+  async function handleFontFiles(files) {
+    const list = [...(files || [])];
+    if (!list.length) return;
+    let last = null;
+    for (const file of list) {
+      try {
+        setFontStatus(`Importando ${file.name}…`);
+        last = await FM.importFile(file);
+      } catch (e) {
+        alert(`No se pudo importar "${file.name}": ${e.message}`);
+      }
+    }
+    if (last) {
+      S.fontTitle = last.id;
+      populateFontSelects(); syncFontSpecs(); scheduleRender();
+      setFontStatus(`Fuente "${last.label}" importada y aplicada a títulos.`);
+    } else setFontStatus('');
+  }
+  const fontDrop = $('#fontDrop'), fontFile = $('#fontFile');
+  fontDrop.addEventListener('click', () => fontFile.click());
+  fontDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fontFile.click(); } });
+  fontFile.addEventListener('change', () => { handleFontFiles(fontFile.files); fontFile.value = ''; });
+  fontDrop.addEventListener('dragover', e => { e.preventDefault(); fontDrop.classList.add('drag'); });
+  fontDrop.addEventListener('dragleave', () => fontDrop.classList.remove('drag'));
+  fontDrop.addEventListener('drop', e => { e.preventDefault(); fontDrop.classList.remove('drag'); handleFontFiles(e.dataTransfer.files); });
+
   /* ---------- exportación ---------- */
   const busy = (on, t) => { $('#busy').hidden = !on; if (t) $('#busyTxt').textContent = t; };
   const slug = () => (S.title || 'funkobox').toLowerCase().replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'funkobox';
@@ -281,7 +362,9 @@
 
   $('#btnPdf').addEventListener('click', async () => {
     try {
-      busy(true, 'Preparando hojas…'); await tick();
+      busy(true, 'Preparando fuentes y hojas…'); await tick();
+      await Promise.all([FM.ensureLoaded(S.fontTitle), FM.ensureLoaded(S.fontBody)]);
+      syncFontSpecs();
       const p = DS.plan(S), svgs = [];
       for (let r = 0; r < p.rows; r++) for (let c = 0; c < p.cols; c++) svgs.push(DS.pageSVG(S, p, c, r));
       const blob = await PDFExporter.exportPDF(svgs, p.pw, p.ph, 300, (i, n) => { busy(true, `Renderizando hoja ${i + 1} de ${n} a 300 DPI…`); });
@@ -290,7 +373,9 @@
   });
   $('#btnPng').addEventListener('click', async () => {
     try {
-      busy(true, 'Renderizando PNG a 300 DPI…'); await tick();
+      busy(true, 'Preparando fuentes y PNG a 300 DPI…'); await tick();
+      await Promise.all([FM.ensureLoaded(S.fontTitle), FM.ensureLoaded(S.fontBody)]);
+      syncFontSpecs();
       const full = DS.fullSVG(S);
       const blob = await PDFExporter.exportPNG(full.svg, full.w, full.h, 300);
       PDFExporter.download(blob, `funkobox_${slug()}_300dpi.png`);
@@ -298,5 +383,7 @@
   });
 
   /* ---------- init ---------- */
+  populateFontSelects(); syncFontSpecs();
   syncInputs(); syncSegs(); markPreset(); updateVisibility(); runPipe();
+  FM.loadSaved().then(list => { if (list.length) { populateFontSelects(); syncFontSpecs(); scheduleRender(); } });
 })();

@@ -80,6 +80,17 @@
         </div>
         <datalist id="cats"><option>ANIMATION</option><option>HEROES</option><option>CUSTOM</option><option>MOVIES</option><option>GAMES</option><option>ANIME</option><option>MUSIC</option></datalist>
         <label class="fld">Subtítulo (reverso)<input type="text" data-k="subtitle" maxlength="40"></label>
+        <h4>Tipografía</h4>
+        <div class="grid2">
+          <label class="fld">Títulos y nombres<select id="selFontTitle" data-k="fontTitle"></select></label>
+          <label class="fld">Textos secundarios<select id="selFontBody" data-k="fontBody"></select></label>
+        </div>
+        <div id="fontDrop" class="font-drop" role="button" tabindex="0">
+          + Importar fuente (.ttf, .otf, .woff, .woff2)
+          <input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2,font/*" multiple hidden>
+        </div>
+        <div id="customFonts" class="font-chips"></div>
+        <p id="fontStatus" class="hint" hidden></p>
         <h4>Colores</h4>
         <div class="grid3">
           <label class="clr">Primario<input type="color" data-k="col.P"></label>
@@ -156,6 +167,7 @@
 </div>
 <script src="brand-logo.js"></script>
 <script src="qr-code.js"></script>
+<script src="font-manager.js"></script>
 <script src="dieline-svg.js"></script>
 <script src="image-processor.js"></script>
 <script src="pdf-exporter.js"></script>

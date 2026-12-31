@@ -7,6 +7,7 @@
 
   const FONT = "Impact,'Haettenschweiler','Arial Narrow Bold','Arial Black',sans-serif";
   const BODY = "'Segoe UI',Roboto,Arial,Helvetica,sans-serif";
+  let CUR_TITLE = FONT, CUR_BODY = BODY, CUR_WF = 0.55, CUR_BWF = 0.60;
   const PAPER = { letter: [215.9, 279.4], a4: [210, 297] };
   const MARGIN = 10;            // margen exterior de cada hoja (marcas, etiquetas, regla)
   const PX = 96 / 25.4;         // px CSS por mm
@@ -49,19 +50,39 @@
   function ctx(st, o) {
     o = o || {};
     const P = st.col.P, S = st.col.S, B = st.col.B;
+    const fT = (st.fontTitleSpec && st.fontTitleSpec.family) || FONT;
+    const fB = (st.fontBodySpec && st.fontBodySpec.family) || BODY;
+    const wf = (st.fontTitleSpec && st.fontTitleSpec.wf) || 0.55;
+    const bwf = (st.fontBodySpec && st.fontBodySpec.wf) || 0.60;
+    const cT = (st.fontTitleSpec && st.fontTitleSpec.css) || '';
+    const cB = (st.fontBodySpec && st.fontBodySpec.css) || '';
+    const fontCss = cT && cB && cT !== cB ? `${cT}\n${cB}` : (cT || cB);
     return {
       st, L: layout(st), pid: o.pid || 'x', hq: !!o.hq, preview: !!o.preview, guides: o.guides !== false,
+      fTitle: fT, fBody: fB, wf, bwf, fontCss,
       rec: o.rec || {}, off: { x: 0, y: 0 }, fr: null, art: st.art || null, num: fmtNum(st.number), numRaw: fmtNum(st.number).replace(/^#/, ''), title: String(st.title || '').toUpperCase(),
       pal: { P, S, B, dark: mix(P, '#000000', 0.72), deep: mix(P, '#000000', 0.38), inkP: ink(P), inkS: ink(S) }
     };
   }
+  function withFonts(c, fn) {
+    const pT = CUR_TITLE, pB = CUR_BODY, pW = CUR_WF, pBW = CUR_BWF;
+    CUR_TITLE = c.fTitle || FONT; CUR_BODY = c.fBody || BODY;
+    CUR_WF = c.wf || 0.55; CUR_BWF = c.bwf || 0.60;
+    try { return fn(); }
+    finally { CUR_TITLE = pT; CUR_BODY = pB; CUR_WF = pW; CUR_BWF = pBW; }
+  }
   const artHref = c => c.art ? (c.hq ? c.art.full : c.art.url) : '';
-  const artDefs = c => c.art ? `<image id="${c.pid}chr" href="${artHref(c)}" width="${f(c.art.ar)}" height="1" preserveAspectRatio="none"/>` : '';
+  const artDefs = c => {
+    const st = c.fontCss ? `<style><![CDATA[${c.fontCss}]]></style>` : '';
+    const im = c.art ? `<image id="${c.pid}chr" href="${artHref(c)}" width="${f(c.art.ar)}" height="1" preserveAspectRatio="none"/>` : '';
+    return st + im;
+  };
 
   /* ---------- primitivas gráficas ---------- */
   function T(x, y, s, size, o) {
     o = o || {};
-    const base = `font-family="${o.body ? BODY : FONT}" font-size="${f(size)}" text-anchor="${o.anchor || 'middle'}"` +
+    const fam = o.fixed ? (o.body ? BODY : FONT) : (o.body ? CUR_BODY : CUR_TITLE);
+    const base = `font-family="${fam}" font-size="${f(size)}" text-anchor="${o.anchor || 'middle'}"` +
       (o.ls ? ` letter-spacing="${f(o.ls)}"` : '') + (o.weight ? ` font-weight="${o.weight}"` : '');
     let out = '';
     if (o.shadow) out += `<text x="${f(x + size * 0.05)}" y="${f(y + size * 0.065)}" ${base} fill="${o.shadow}" stroke="${o.shadow}" stroke-width="${f(size * 0.09)}" stroke-linejoin="round">${esc(s)}</text>`;
@@ -87,7 +108,7 @@
     let best = null;
     for (const lines of opts) {
       const mx = Math.max.apply(null, lines.map(l => l.length));
-      const size = Math.min(maxSize, availW / (mx * 0.55), availH / (lines.length * 0.98));
+      const size = Math.min(maxSize, availW / (mx * CUR_WF), availH / (lines.length * 0.98));
       const sc = size * (lines.length === 1 ? 1.12 : 1);
       if (!best || sc > best.sc) best = { lines, size, sc };
     }
@@ -105,7 +126,7 @@
       `<path d="M50,2 C79,2 98,15 98,33 C98,51 79,63 50,63 C43,63 37,62 32,61 L16,74 L19,57 C8,51 2,43 2,33 C2,15 21,2 50,2 Z" fill="#fff" stroke="#111" stroke-width="3.4" stroke-linejoin="round"/>` +
       `<g transform="rotate(-5 50 32)">` +
       `<text x="52" y="44.5" font-family="${FONT}" font-size="35" text-anchor="middle" letter-spacing=".8" fill="#111" stroke="#111" stroke-width="4.2" stroke-linejoin="round">POP!</text>` +
-      T(50, 42, 'POP!', 35, { fill: '#f8d84e', stroke: '#111', sw: 0.12, ls: 0.8 }) +
+      T(50, 42, 'POP!', 35, { fill: '#f8d84e', stroke: '#111', sw: 0.12, ls: 0.8, fixed: true }) +
       `</g><rect x="27" y="45.5" width="46" height="9.2" rx="4.6" fill="#d61f2c" transform="rotate(-3 50 50.1)"/></g>`;
   }
   function softNumCircle(c, cx, cy, r, txt, style) {
@@ -142,7 +163,7 @@
   /* iconos de advertencia (0-3 años) y reciclaje */
   function warnIcon(cx, cy, r) {
     return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" fill="#fff" stroke="#e11d2e" stroke-width="${f(r * 0.16)}"/>` +
-      T(cx, cy + r * 0.28, '0-3', r * 0.78, { fill: '#111' }) +
+      T(cx, cy + r * 0.28, '0-3', r * 0.78, { fill: '#111', fixed: true }) +
       `<line x1="${f(cx - r * 0.7)}" y1="${f(cy + r * 0.7)}" x2="${f(cx + r * 0.7)}" y2="${f(cy - r * 0.7)}" stroke="#e11d2e" stroke-width="${f(r * 0.16)}" stroke-linecap="round"/>`;
   }
   function recycleIcon(cx, cy, r) {
@@ -292,7 +313,7 @@
     const nr = 7.2 * u, ncx = w - m - nr - 2 * u, ncy = m + topH / 2;
     const bw = 31 * u, bh = 23 * u, cat = String(st.category || '').toUpperCase();
     const catX0 = m + bw + 1.5 * u, catX1 = ncx - nr - 2 * u, catW = Math.max(catX1 - catX0, 8 * u);
-    const cs = clamp(Math.min(6.4 * u, catW / (Math.max(cat.length, 1) * 0.56)), 1.6, 6.4 * u);
+    const cs = clamp(Math.min(6.4 * u, catW / (Math.max(cat.length, 1) * CUR_WF)), 1.6, 6.4 * u);
     s += T((catX0 + catX1) / 2, ncy + cs * 0.36, cat, cs, { fill: p.inkP, ls: cs * 0.04 });
     s += softNumCircle(c, ncx, ncy, nr, c.numRaw, 'soft');
     s += popBadge(c, m - 0.5 * u, m - 1 * u, bw, bh);
@@ -308,12 +329,12 @@
     const nx0 = m + (peekW ? peekW + 2 * u : 3 * u), nx1 = w - m - 2 * u, nw = Math.max(nx1 - nx0, 18 * u), ncx2 = (nx0 + nx1) / 2;
     s += nameClean(ncx2, botY + botH * 0.40, c.title, nw, botH * 0.58, 12.5 * u, p.inkP);
     const sub = String(st.subtitle || '').toUpperCase();
-    if (sub) s += T(ncx2, botY + botH * 0.84, sub, clamp(Math.min(3.1 * u, nw / (sub.length * 0.58)), 1.3, 3.1 * u), { body: true, weight: 700, fill: p.inkP, op: 0.85, ls: 0.2 * u });
+    if (sub) s += T(ncx2, botY + botH * 0.84, sub, clamp(Math.min(3.1 * u, nw / (sub.length * CUR_BWF)), 1.3, 3.1 * u), { body: true, weight: 700, fill: p.inkP, op: 0.85, ls: 0.2 * u });
     // tira blanca legal limpia debajo del bloque inferior
     const ly = panelBottom + legalH * 0.55, tx0 = nx0 + 4.5 * u;
     s += `<polygon points="${f(nx0 + 2 * u)},${f(ly - 2.2 * u)} ${f(nx0 + 0.3 * u)},${f(ly + 1.2 * u)} ${f(nx0 + 3.7 * u)},${f(ly + 1.2 * u)}" fill="none" stroke="#222" stroke-width="${f(0.4 * u)}" stroke-linejoin="round"/>` +
-      T(nx0 + 2 * u, ly + 0.8 * u, '!', 2.3 * u, { body: true, weight: 800, fill: '#222' });
-    if (nx1 - tx0 > 12 * u) s += T((tx0 + nx1) / 2, ly + 0.8 * u, `${cat} · ${c.num}`, clamp(Math.min(2.6 * u, (nx1 - tx0) / (Math.max(cat.length + 6, 1) * 0.6)), 1.2, 2.6 * u), { body: true, weight: 700, fill: '#333', ls: 0.15 * u });
+      T(nx0 + 2 * u, ly + 0.8 * u, '!', 2.3 * u, { body: true, weight: 800, fill: '#222', fixed: true });
+    if (nx1 - tx0 > 12 * u) s += T((tx0 + nx1) / 2, ly + 0.8 * u, `${cat} · ${c.num}`, clamp(Math.min(2.6 * u, (nx1 - tx0) / (Math.max(cat.length + 6, 1) * CUR_BWF)), 1.2, 2.6 * u), { body: true, weight: 700, fill: '#333', ls: 0.15 * u });
     return s;
   }
 
@@ -338,7 +359,7 @@
     // columna derecha blanca: categoría arriba, nombre vertical en negro y círculo negro numérico abajo
     const colRW = G.colRW, rcx = w - m - colRW / 2;
     const cat = String(st.category || '').toUpperCase();
-    const cs = clamp(Math.min(4 * u, colRW / (Math.max(cat.length, 1) * 0.56)), 1.3, 4 * u);
+    const cs = clamp(Math.min(4 * u, colRW / (Math.max(cat.length, 1) * CUR_WF)), 1.3, 4 * u);
     s += T(rcx, m + 9 * u, cat, cs, { fill: '#111', ls: cs * 0.04 });
     const nr = 8.4 * u, nyBot = h - m - nr - 1 * u;
     const ny0 = m + 14 * u, ny1 = nyBot - nr - 4 * u, ncy = (ny0 + ny1) / 2;
@@ -367,7 +388,7 @@
     const pw = w - 2 * m, ph = h - 2 * m, cat = String(st.category || '').toUpperCase();
     // cabecera: globo POP! izquierda, categoría derecha, círculo numérico y título
     s += popBadge(c, m + 3 * u, m + 3 * u, 27 * u, 20 * u);
-    const cs = clamp(Math.min(7.5 * u, (pw * 0.56) / (Math.max(cat.length, 1) * 0.56)), 1.6, 7.5 * u);
+    const cs = clamp(Math.min(7.5 * u, (pw * 0.56) / (Math.max(cat.length, 1) * CUR_WF)), 1.6, 7.5 * u);
     s += T(m + pw * 0.66, m + 15.5 * u, cat, cs, { fill: p.inkP, ls: cs * 0.04 });
     s += softNumCircle(c, m + 16.5 * u, m + 31.5 * u, 6.5 * u, c.numRaw, 'soft');
     s += nameClean(m + pw * 0.64, m + 30.5 * u, c.title, pw * 0.62, 13 * u, 11.5 * u, p.inkP);
@@ -383,14 +404,14 @@
     s += `<rect x="${f(tx)}" y="${f(cy + 10 * u)}" width="${f(Math.min(14 * u, tw))}" height="${f(0.9 * u)}" fill="${p.S}"/>`;
     s += T(tx, cy + 23 * u, c.num, Math.min(11 * u, tw * 0.45), { anchor: 'start', fill: p.inkP });
     s += nameClean(cx + cw / 2, cy + 33 * u, c.title, tw, 12 * u, 9.5 * u, p.inkP);
-    if (sub) s += T(cx + cw / 2, cy + 43 * u, sub, clamp(Math.min(3.1 * u, tw / (sub.length * 0.58)), 1.3, 3.1 * u), { body: true, weight: 600, fill: p.inkP, op: 0.85, ls: 0.15 * u });
+    if (sub) s += T(cx + cw / 2, cy + 43 * u, sub, clamp(Math.min(3.1 * u, tw / (sub.length * CUR_BWF)), 1.3, 3.1 * u), { body: true, weight: 600, fill: p.inkP, op: 0.85, ls: 0.15 * u });
     const rows = [['SERIE', cat], ['FORMATO', st.mode === 'duo' ? 'DÚO / 2-PACK' : 'INDIVIDUAL'], ['NÚMERO', c.num]];
     const rowY0 = cy + Math.max(ch * 0.56, 52 * u), rowStep = Math.min(13 * u, (cy + ch - 5 * u - rowY0) / 3);
     rows.forEach(([k, v], i) => {
       const y = rowY0 + i * rowStep;
       s += `<line x1="${f(tx)}" y1="${f(y)}" x2="${f(tx + tw)}" y2="${f(y)}" stroke="${p.inkP}" stroke-opacity=".22" stroke-width="${f(0.25 * u)}"/>` +
         T(tx, y + rowStep * 0.42, k, Math.min(2.4 * u, rowStep * 0.24), { anchor: 'start', body: true, weight: 700, fill: p.inkP, op: 0.65, ls: 0.2 * u }) +
-        T(tx, y + rowStep * 0.82, v, clamp(Math.min(3.2 * u, tw / (Math.max(v.length, 1) * 0.6)), 1.3, 3.2 * u), { anchor: 'start', body: true, weight: 700, fill: p.inkP });
+        T(tx, y + rowStep * 0.82, v, clamp(Math.min(3.2 * u, tw / (Math.max(v.length, 1) * CUR_BWF)), 1.3, 3.2 * u), { anchor: 'start', body: true, weight: 700, fill: p.inkP });
     });
     return s;
   }
@@ -424,7 +445,7 @@
     const qx = w - m - 3.5 * u - qrSize, qy = m + Math.max((ph - qrSize - 4.5 * u) / 2, 1.5 * u);
     const qr = getQR();
     if (qr) s += QR.toSVG(qr, qx, qy, qrSize, 4);
-    s += T(qx + qrSize / 2, qy + qrSize + 3.2 * u, '@mimo._3d', Math.min(2.6 * u, qrSize / 6), { body: true, weight: 700, fill: p.inkP, op: 0.9 });
+    s += T(qx + qrSize / 2, qy + qrSize + 3.2 * u, '@mimo._3d', Math.min(2.6 * u, qrSize / 6), { body: true, weight: 700, fill: p.inkP, op: 0.9, fixed: true });
     // izquierda: logo Mimo3D + pastilla Mimo3D + ficha e íconos limpios
     const lx0 = m + 3.5 * u, lw = Math.max(qx - 3.5 * u - lx0, 20 * u);
     const logoS = Math.min(ph * 0.58, lw * 0.46, 36 * u), ly = m + Math.max(ph * 0.08, 2 * u);
@@ -438,10 +459,10 @@
     const bh = clamp(ph * 0.24, 6 * u, 11 * u), bw = Math.min(tw, 36 * u), bx = tcx - bw / 2, by = ly;
     s += `<rect x="${f(bx)}" y="${f(by)}" width="${f(bw)}" height="${f(bh)}" rx="${f(1.6 * u)}" fill="#fff"/>` +
       `<rect x="${f(bx)}" y="${f(by)}" width="${f(2 * u)}" height="${f(bh)}" rx="${f(0.9 * u)}" fill="#11b3d8"/>` +
-      T(bx + 2.5 * u + (bw - 2.5 * u) / 2, by + bh * 0.70, 'Mimo3D', clamp(Math.min(bh * 0.58, (bw - 5 * u) / 4.2), 1.8 * u, 7 * u), { body: true, weight: 800, fill: '#0e3449', ls: 0.15 * u });
+      T(bx + 2.5 * u + (bw - 2.5 * u) / 2, by + bh * 0.70, 'Mimo3D', clamp(Math.min(bh * 0.58, (bw - 5 * u) / 4.2), 1.8 * u, 7 * u), { body: true, weight: 800, fill: '#0e3449', ls: 0.15 * u, fixed: true });
     const ty1 = by + bh + Math.max(ph * 0.14, 4 * u);
     s += nameClean(tcx, ty1, c.title, tw, Math.max(ph * 0.20, 5.5 * u), 6.2 * u, p.inkP);
-    s += T(tcx, ty1 + Math.max(ph * 0.13, 3.8 * u), `${cat} · ${c.num}`, clamp(Math.min(2.4 * u, tw / (Math.max(cat.length + 5, 1) * 0.6)), 1.2, 2.4 * u), { body: true, weight: 700, fill: p.inkP, op: 0.85, ls: 0.12 * u });
+    s += T(tcx, ty1 + Math.max(ph * 0.13, 3.8 * u), `${cat} · ${c.num}`, clamp(Math.min(2.4 * u, tw / (Math.max(cat.length + 5, 1) * CUR_BWF)), 1.2, 2.4 * u), { body: true, weight: 700, fill: p.inkP, op: 0.85, ls: 0.12 * u });
     const ir = Math.min(4.6 * u, ph * 0.15), iy = h - m - ir - 1.5 * u;
     s += `<g>${warnIcon(lx0 + ir, iy, ir)}${recycleIcon(lx0 + 3 * ir + 2.5 * u, iy, ir)}</g>`;
     return s;
@@ -466,26 +487,28 @@
   }
   function group(st, o) {
     const c = ctx(st, o), L = c.L, F = L.faces;
-    const cc = L.t * 0.45, cc2 = Math.min(cc, L.D * 0.3), g = L.t * 0.7, ft = clamp(L.t * 1.35, L.t, L.D * 0.5);
-    let s = `<defs>${artDefs(c)}<pattern id="${c.pid}hatch" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="2" fill="#f3f3f6"/><line x1="0" y1="0" x2="0" y2="2" stroke="#9a9aa8" stroke-width=".5"/></pattern></defs>`;
-    // pestañas blancas de cierre y guardapolvos, más pestaña lateral de pegado rayada
-    s += `<polygon points="${f(L.x1)},${f(L.y0)} ${f(L.x1 + cc)},0 ${f(L.x2 - cc)},0 ${f(L.x2)},${f(L.y0)}" fill="#fff"/>`;
-    s += `<polygon points="${f(L.x1)},${f(L.y3)} ${f(L.x2)},${f(L.y3)} ${f(L.x2 - cc)},${f(L.y4)} ${f(L.x1 + cc)},${f(L.y4)}" fill="#fff"/>`;
-    s += `<polygon points="0,${f(L.y1)} ${f(cc2)},${f(L.y1 - ft)} ${f(L.x1 - cc2)},${f(L.y1 - ft)} ${f(L.x1)},${f(L.y1)}" fill="#fff"/>`;
-    s += `<polygon points="0,${f(L.y2)} ${f(L.x1)},${f(L.y2)} ${f(L.x1 - cc2)},${f(L.y2 + ft)} ${f(cc2)},${f(L.y2 + ft)}" fill="#fff"/>`;
-    s += `<polygon points="${f(L.x2)},${f(L.y1)} ${f(L.x2 + cc2)},${f(L.y1 - ft)} ${f(L.x3 - cc2)},${f(L.y1 - ft)} ${f(L.x3)},${f(L.y1)}" fill="#fff"/>`;
-    s += `<polygon points="${f(L.x2)},${f(L.y2)} ${f(L.x3)},${f(L.y2)} ${f(L.x3 - cc2)},${f(L.y2 + ft)} ${f(L.x2 + cc2)},${f(L.y2 + ft)}" fill="#fff"/>`;
-    s += `<polygon points="${f(L.x4)},${f(L.y1)} ${f(L.x5)},${f(L.y1 + g)} ${f(L.x5)},${f(L.y2 - g)} ${f(L.x4)},${f(L.y2)}" fill="url(#${c.pid}hatch)"/>`;
-    for (const n of ['lid', 'base', 'left', 'front', 'right', 'back']) s += placeFace(c, n, F[n].x, F[n].y, F[n].w, F[n].h);
-    if (c.guides) {
-      const fold = `M${f(L.x1)} ${f(L.y1)}V${f(L.y2)}M${f(L.x2)} ${f(L.y1)}V${f(L.y2)}M${f(L.x3)} ${f(L.y1)}V${f(L.y2)}M${f(L.x4)} ${f(L.y1)}V${f(L.y2)}` +
-        `M0 ${f(L.y1)}H${f(L.x3)}M0 ${f(L.y2)}H${f(L.x3)}M${f(L.x1)} ${f(L.y0)}H${f(L.x2)}M${f(L.x1)} ${f(L.y3)}H${f(L.x2)}`;
-      s += `<path d="${fold}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".95" stroke-linecap="round"/>`;
-      s += `<path d="${fold}" fill="none" stroke="#d6007a" stroke-width=".45" stroke-dasharray="2.6 1.4" stroke-linecap="round"/>`;
-      s += `<path d="${silhouette(L)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.1" stroke-linejoin="round"/>`;
-      s += `<path d="${silhouette(L)}" fill="none" stroke="#000" stroke-width=".5" stroke-linejoin="round"/>`;
-    }
-    return s;
+    return withFonts(c, () => {
+      const cc = L.t * 0.45, cc2 = Math.min(cc, L.D * 0.3), g = L.t * 0.7, ft = clamp(L.t * 1.35, L.t, L.D * 0.5);
+      let s = `<defs>${artDefs(c)}<pattern id="${c.pid}hatch" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="2" fill="#f3f3f6"/><line x1="0" y1="0" x2="0" y2="2" stroke="#9a9aa8" stroke-width=".5"/></pattern></defs>`;
+      // pestañas blancas de cierre y guardapolvos, más pestaña lateral de pegado rayada
+      s += `<polygon points="${f(L.x1)},${f(L.y0)} ${f(L.x1 + cc)},0 ${f(L.x2 - cc)},0 ${f(L.x2)},${f(L.y0)}" fill="#fff"/>`;
+      s += `<polygon points="${f(L.x1)},${f(L.y3)} ${f(L.x2)},${f(L.y3)} ${f(L.x2 - cc)},${f(L.y4)} ${f(L.x1 + cc)},${f(L.y4)}" fill="#fff"/>`;
+      s += `<polygon points="0,${f(L.y1)} ${f(cc2)},${f(L.y1 - ft)} ${f(L.x1 - cc2)},${f(L.y1 - ft)} ${f(L.x1)},${f(L.y1)}" fill="#fff"/>`;
+      s += `<polygon points="0,${f(L.y2)} ${f(L.x1)},${f(L.y2)} ${f(L.x1 - cc2)},${f(L.y2 + ft)} ${f(cc2)},${f(L.y2 + ft)}" fill="#fff"/>`;
+      s += `<polygon points="${f(L.x2)},${f(L.y1)} ${f(L.x2 + cc2)},${f(L.y1 - ft)} ${f(L.x3 - cc2)},${f(L.y1 - ft)} ${f(L.x3)},${f(L.y1)}" fill="#fff"/>`;
+      s += `<polygon points="${f(L.x2)},${f(L.y2)} ${f(L.x3)},${f(L.y2)} ${f(L.x3 - cc2)},${f(L.y2 + ft)} ${f(L.x2 + cc2)},${f(L.y2 + ft)}" fill="#fff"/>`;
+      s += `<polygon points="${f(L.x4)},${f(L.y1)} ${f(L.x5)},${f(L.y1 + g)} ${f(L.x5)},${f(L.y2 - g)} ${f(L.x4)},${f(L.y2)}" fill="url(#${c.pid}hatch)"/>`;
+      for (const n of ['lid', 'base', 'left', 'front', 'right', 'back']) s += placeFace(c, n, F[n].x, F[n].y, F[n].w, F[n].h);
+      if (c.guides) {
+        const fold = `M${f(L.x1)} ${f(L.y1)}V${f(L.y2)}M${f(L.x2)} ${f(L.y1)}V${f(L.y2)}M${f(L.x3)} ${f(L.y1)}V${f(L.y2)}M${f(L.x4)} ${f(L.y1)}V${f(L.y2)}` +
+          `M0 ${f(L.y1)}H${f(L.x3)}M0 ${f(L.y2)}H${f(L.x3)}M${f(L.x1)} ${f(L.y0)}H${f(L.x2)}M${f(L.x1)} ${f(L.y3)}H${f(L.x2)}`;
+        s += `<path d="${fold}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width=".95" stroke-linecap="round"/>`;
+        s += `<path d="${fold}" fill="none" stroke="#d6007a" stroke-width=".45" stroke-dasharray="2.6 1.4" stroke-linecap="round"/>`;
+        s += `<path d="${silhouette(L)}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.1" stroke-linejoin="round"/>`;
+        s += `<path d="${silhouette(L)}" fill="none" stroke="#000" stroke-width=".5" stroke-linejoin="round"/>`;
+      }
+      return s;
+    });
   }
 
   const NS = 'xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"';
@@ -831,7 +854,7 @@
 
   function faceSVG(st, name, pid) {
     const F = layout(st).faces[name], c = ctx(st, { pid, preview: true });
-    return `<svg ${NS} viewBox="0 0 ${f(F.w)} ${f(F.h)}" preserveAspectRatio="none" style="width:100%;height:100%;display:block"><defs>${artDefs(c)}</defs>${placeFace(c, name, 0, 0, F.w, F.h)}</svg>`;
+    return withFonts(c, () => `<svg ${NS} viewBox="0 0 ${f(F.w)} ${f(F.h)}" preserveAspectRatio="none" style="width:100%;height:100%;display:block"><defs>${artDefs(c)}</defs>${placeFace(c, name, 0, 0, F.w, F.h)}</svg>`);
   }
 
   global.DielineSVG = { overlaySVG, getRec, layout, plan, preview, pageSVG, fullSVG, faceSVG, group, fmtNum, PX, PAPER, MARGIN };
