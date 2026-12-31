@@ -13,6 +13,8 @@
   const PX = 96 / 25.4;         // px CSS por mm
   const QR = global.QRCode || (typeof require === 'function' ? require('./qr-code.js') : null);
   const BRAND_LOGO = global.BRAND_LOGO_URI || (typeof require === 'function' ? require('./brand-logo.js') : '');
+  const POP_LOGO = global.POP_LOGO || (typeof require === 'function' ? require('./pop-logo.js') : null);
+  const popAR = () => (POP_LOGO && POP_LOGO.ar) || (100 / 76);
   const QR_URL = 'https://www.instagram.com/mimo._3d?fqnt=ZnowdjdmZGdpejl2';
   let qrCache = null;
   function getQR() { return qrCache || (qrCache = QR ? QR.encode(QR_URL) : null); }
@@ -73,9 +75,10 @@
   }
   const artHref = c => c.art ? (c.hq ? c.art.full : c.art.url) : '';
   const artDefs = c => {
-    const st = c.fontCss ? `<style><![CDATA[${c.fontCss}]]></style>` : '';
+    const st = c.fontCss ? `<style>${c.fontCss}</style>` : '';
+    const pop = (POP_LOGO && POP_LOGO.uri) ? `<image id="${c.pid}pop" href="${POP_LOGO.uri}" width="${f(POP_LOGO.ar)}" height="1" preserveAspectRatio="none"/>` : '';
     const im = c.art ? `<image id="${c.pid}chr" href="${artHref(c)}" width="${f(c.art.ar)}" height="1" preserveAspectRatio="none"/>` : '';
-    return st + im;
+    return st + pop + im;
   };
 
   /* ---------- primitivas gráficas ---------- */
@@ -122,6 +125,11 @@
   const bevel = (x, y, w, h, b) => `${f(x + b)},${f(y)} ${f(x + w - b)},${f(y)} ${f(x + w)},${f(y + b)} ${f(x + w)},${f(y + h - b)} ${f(x + w - b)},${f(y + h)} ${f(x + b)},${f(y + h)} ${f(x)},${f(y + h - b)} ${f(x)},${f(y + b)}`;
 
   function popBadge(c, x, y, w, h) {
+    if (POP_LOGO && POP_LOGO.uri) {
+      const ht = Math.min(h, w / POP_LOGO.ar), wd = ht * POP_LOGO.ar;
+      const dx = x + (w - wd) / 2, dy = y + (h - ht) / 2;
+      return `<use href="#${c.pid}pop" transform="translate(${f(dx)} ${f(dy)}) scale(${f(ht)})"/>`;
+    }
     return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(w / 100)} ${f(h / 76)})">` +
       `<path d="M50,2 C79,2 98,15 98,33 C98,51 79,63 50,63 C43,63 37,62 32,61 L16,74 L19,57 C8,51 2,43 2,33 C2,15 21,2 50,2 Z" fill="#fff" stroke="#111" stroke-width="3.4" stroke-linejoin="round"/>` +
       `<g transform="rotate(-5 50 32)">` +
@@ -311,12 +319,12 @@
       { fl: G.fl, mode: 'openRight', glare: (ix, iy, iw, ih) => acetateGlare(ix, iy, G.totIW, ih) });
     // encabezado: globo POP! izquierda, categoría centro, círculo numérico suave derecha
     const nr = 7.2 * u, ncx = w - m - nr - 2 * u, ncy = m + topH / 2;
-    const bw = 31 * u, bh = 23 * u, cat = String(st.category || '').toUpperCase();
+    const bw = 25 * u, bh = 24.5 * u, cat = String(st.category || '').toUpperCase();
     const catX0 = m + bw + 1.5 * u, catX1 = ncx - nr - 2 * u, catW = Math.max(catX1 - catX0, 8 * u);
     const cs = clamp(Math.min(6.4 * u, catW / (Math.max(cat.length, 1) * CUR_WF)), 1.6, 6.4 * u);
     s += T((catX0 + catX1) / 2, ncy + cs * 0.36, cat, cs, { fill: p.inkP, ls: cs * 0.04 });
     s += softNumCircle(c, ncx, ncy, nr, c.numRaw, 'soft');
-    s += popBadge(c, m - 0.5 * u, m - 1 * u, bw, bh);
+    s += popBadge(c, m + 0.5 * u, m + 0.4 * u, bw, bh);
     // busto asomado en esquina inferior izquierda (recortado arriba de la tira legal)
     let peekW = 0;
     if (c.art) {
@@ -341,8 +349,8 @@
   function leftFace(c, w, h, id) {
     const p = c.pal, st = c.st, u = Math.min(w / 90, h / 160), m = 5 * u;
     let s = `<rect width="${f(w)}" height="${f(h)}" fill="#fff"/>` + bgPanel(c, m, m, w - 2 * m, h - 2 * m, id + 'b');
-    const bw = Math.min((w - 2 * m) * 0.62, 42 * u), bh = bw * 0.74;
-    s += popBadge(c, (w - bw) / 2, m + 4 * u, bw, bh);
+    const bw = Math.min((w - 2 * m) * 0.54, 35 * u), bh = bw / popAR();
+    s += popBadge(c, (w - bw) / 2, m + 3 * u, bw, bh);
     // figura completa centrada con contorno blanco tipo troquel
     const fy0 = m + bh + 5 * u, fy1 = h - m - 34 * u;
     s += `<defs>${stickerFilter(id + 'lf', 1.2 * u)}</defs><g filter="url(#${id}lf)">` +
@@ -367,8 +375,8 @@
     s += softNumCircle(c, rcx, nyBot, nr, c.numRaw, 'dark');
     // columna izquierda: globo POP! arriba de G.wy, continuación de ventana envolvente y cabeza asomada abajo
     const colW = Math.max(G.wrapW - m, 10 * u);
-    const bh = clamp(G.wy - m - 1.5 * u, 6 * u, 19 * u), bw = Math.min(colW - 2 * u, bh / 0.74), bhh = bw * 0.74;
-    s += popBadge(c, m + (colW - bw) / 2, m + Math.max((G.wy - m - bhh) / 2, 1 * u), bw, bhh);
+    const bh = clamp(G.wy - m - 1 * u, 6 * u, 21 * u), bw = Math.min(colW - 2 * u, bh * popAR()), bhh = bw / popAR();
+    s += popBadge(c, m + (colW - bw) / 2, m + Math.max((G.wy - m - bhh) / 2, 0.5 * u), bw, bhh);
     s += windowFrame(c, id + 'w', 0, G.wy, G.wrapW, G.wh, G.rx, G.bw, () => '', {
       fl: G.fl, mode: 'openLeft', glare: (ix, iy, iw, ih) => acetateGlare(-G.frontIW, iy, G.totIW, ih)
     });
@@ -387,7 +395,7 @@
     let s = `<rect width="${f(w)}" height="${f(h)}" fill="#fff"/>` + bgPanel(c, m, m, w - 2 * m, h - 2 * m, id + 'b');
     const pw = w - 2 * m, ph = h - 2 * m, cat = String(st.category || '').toUpperCase();
     // cabecera: globo POP! izquierda, categoría derecha, círculo numérico y título
-    s += popBadge(c, m + 3 * u, m + 3 * u, 27 * u, 20 * u);
+    s += popBadge(c, m + 3 * u, m + 1.8 * u, 27 * u, 22.8 * u);
     const cs = clamp(Math.min(7.5 * u, (pw * 0.56) / (Math.max(cat.length, 1) * CUR_WF)), 1.6, 7.5 * u);
     s += T(m + pw * 0.66, m + 15.5 * u, cat, cs, { fill: p.inkP, ls: cs * 0.04 });
     s += softNumCircle(c, m + 16.5 * u, m + 31.5 * u, 6.5 * u, c.numRaw, 'soft');
@@ -421,7 +429,7 @@
     let s = `<rect width="${f(w)}" height="${f(h)}" fill="#fff"/>` + bgPanel(c, m, m, w - 2 * m, h - 2 * m, id + 'b');
     const pw = w - 2 * m, ph = h - 2 * m;
     // globo POP! arriba-derecha y círculo numérico suave arriba-izquierda
-    s += popBadge(c, w - m - 38 * u, m + 4 * u, 34 * u, 25.5 * u);
+    s += popBadge(c, w - m - 36 * u, m + 3 * u, 32 * u, 32 * u);
     s += softNumCircle(c, m + 10 * u, m + 10 * u, 6 * u, c.numRaw, 'soft');
     // cabeza asomada abajo-izquierda (interactiva en 2D)
     if (c.art) {
