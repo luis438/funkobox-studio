@@ -32,8 +32,17 @@
     { id: 'g-orbitron',   group: 'web', label: 'Orbitron (Sci-Fi)',     gf: 'Orbitron:wght@700',   gfName: 'Orbitron',      family: "'Orbitron',Consolas,sans-serif",               wf: 0.78 },
     { id: 'g-creepster',  group: 'web', label: 'Creepster (Terror)',    gf: 'Creepster',           gfName: 'Creepster',     family: "'Creepster',Impact,sans-serif",                wf: 0.58 },
     { id: 'g-pressstart', group: 'web', label: 'Press Start 2P (Pixel)',gf: 'Press+Start+2P',      gfName: 'Press Start 2P',family: "'Press Start 2P',Consolas,monospace",          wf: 0.96 },
-    { id: 'g-montserrat', group: 'web', label: 'Montserrat Bold',       gf: 'Montserrat:wght@700', gfName: 'Montserrat',    family: "'Montserrat','Segoe UI',sans-serif",           wf: 0.66 },
-    { id: 'g-oswald',     group: 'web', label: 'Oswald Bold',           gf: 'Oswald:wght@700',     gfName: 'Oswald',        family: "'Oswald',Impact,sans-serif",                   wf: 0.54 }
+    { id: 'g-montserrat', group: 'web', label: 'Montserrat Bold',       gf: 'Montserrat:wght@700', gfName: 'Montserrat',      family: "'Montserrat','Segoe UI',sans-serif",           wf: 0.66 },
+    { id: 'g-oswald',     group: 'web', label: 'Oswald Bold',           gf: 'Oswald:wght@700',     gfName: 'Oswald',          family: "'Oswald',Impact,sans-serif",                   wf: 0.54 },
+    { id: 'g-titan',      group: 'web', label: 'Titan One (Gruesa Pop)',gf: 'Titan+One',           gfName: 'Titan One',       family: "'Titan One','Arial Black',sans-serif",         wf: 0.68 },
+    { id: 'g-blackops',   group: 'web', label: 'Black Ops One (Militar)',gf: 'Black+Ops+One',      gfName: 'Black Ops One',   family: "'Black Ops One',Impact,sans-serif",            wf: 0.72 },
+    { id: 'g-russo',      group: 'web', label: 'Russo One (Gamer)',     gf: 'Russo+One',           gfName: 'Russo One',       family: "'Russo One','Trebuchet MS',sans-serif",        wf: 0.68 },
+    { id: 'g-marker',     group: 'web', label: 'Permanent Marker',      gf: 'Permanent+Marker',    gfName: 'Permanent Marker',family: "'Permanent Marker','Comic Sans MS',cursive",   wf: 0.64 },
+    { id: 'g-lobster',    group: 'web', label: 'Lobster (Retro Script)',gf: 'Lobster',             gfName: 'Lobster',         family: "'Lobster',Georgia,cursive",                    wf: 0.58 },
+    { id: 'g-cinzel',     group: 'web', label: 'Cinzel Bold (Épica)',   gf: 'Cinzel:wght@700',     gfName: 'Cinzel',          family: "'Cinzel',Georgia,serif",                       wf: 0.72 },
+    { id: 'g-chakra',     group: 'web', label: 'Chakra Petch (Cyber)',  gf: 'Chakra+Petch:wght@700',gfName: 'Chakra Petch',   family: "'Chakra Petch','Trebuchet MS',sans-serif",     wf: 0.66 },
+    { id: 'g-rubikmono',  group: 'web', label: 'Rubik Mono One (Bloque)',gf: 'Rubik+Mono+One',     gfName: 'Rubik Mono One',  family: "'Rubik Mono One','Arial Black',sans-serif",    wf: 0.86 },
+    { id: 'g-bungee-in',  group: 'web', label: 'Bungee Inline (Doble)', gf: 'Bungee+Inline',       gfName: 'Bungee Inline',   family: "'Bungee Inline','Arial Black',sans-serif",     wf: 0.76 }
   ];
 
   const customFonts = [];
@@ -86,9 +95,20 @@
     }
   }
 
-  async function registerBrowserFont(family, source) {
+  function syncHeadStyle() {
+    if (typeof document === 'undefined' || !document.head) return;
+    let st = document.getElementById('fbDynFonts');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'fbDynFonts';
+      document.head.appendChild(st);
+    }
+    st.textContent = customFonts.map(f => f.css).join('\n');
+  }
+
+  async function registerBrowserFont(family, source, opts) {
     if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !document.fonts) return;
-    const ff = new FontFace(family, source);
+    const ff = new FontFace(family, source, Object.assign({ weight: '100 900' }, opts || {}));
     await ff.load();
     document.fonts.add(ff);
   }
@@ -127,6 +147,7 @@
           mime: item.mime || 'font/woff2', fmt: item.fmt || 'woff2'
         });
       }
+      syncHeadStyle();
     } catch (e) {}
     return customFonts.slice();
   }
@@ -141,7 +162,7 @@
     const id = 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const famKey = 'FBUser_' + id.replace(/[^a-zA-Z0-9_]/g, '');
     const dataUri = `data:${info.mime};base64,${bufToBase64(buf)}`;
-    await registerBrowserFont(famKey, buf);
+    await registerBrowserFont(famKey, buf.slice(0));
 
     const wf = measureWf(famKey);
     const entry = {
@@ -155,6 +176,7 @@
       fmt: info.fmt
     };
     customFonts.push(entry);
+    syncHeadStyle();
     saveCustom();
     return entry;
   }
@@ -163,6 +185,7 @@
     const idx = customFonts.findIndex(x => x.id === id);
     if (idx >= 0) {
       customFonts.splice(idx, 1);
+      syncHeadStyle();
       saveCustom();
       return true;
     }
@@ -205,19 +228,15 @@
       if (!fRes.ok) continue;
       const fBuf = await fRes.arrayBuffer();
       const dataUri = `data:${fInfo.mime};base64,${bufToBase64(fBuf)}`;
-      const replaced = b.body.replace(urlM[0], `url(${dataUri})`);
+      const replaced = b.body
+        .replace(urlM[0], `url(${dataUri})`)
+        .replace(/font-weight\s*:\s*[^;]+;/i, 'font-weight: 100 900;');
       outCss.push(`@font-face{${replaced}}`);
       try {
         const rangeM = b.body.match(/unicode-range\s*:\s*([^;]+)/i);
-        const weightM = b.body.match(/font-weight\s*:\s*([^;]+)/i);
-        const opts = {};
+        const opts = { weight: '100 900' };
         if (rangeM) opts.unicodeRange = rangeM[1].trim();
-        if (weightM) opts.weight = weightM[1].trim();
-        if (typeof FontFace !== 'undefined' && typeof document !== 'undefined' && document.fonts) {
-          const ff = new FontFace(entry.gfName, fBuf, opts);
-          await ff.load();
-          document.fonts.add(ff);
-        }
+        await registerBrowserFont(entry.gfName, fBuf.slice(0), opts);
       } catch (e) {}
     }
     if (!outCss.length) throw new Error('Sin bloques @font-face');

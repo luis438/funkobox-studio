@@ -43,7 +43,7 @@
     $$('[data-out]').forEach(o => { o.textContent = getK(o.dataset.out) + (o.dataset.unit || ''); });
   }
   $$('[data-k]').forEach(el => {
-    el.addEventListener('input', () => {
+    const onInput = () => {
       const k = el.dataset.k;
       let v = el.type === 'checkbox' ? el.checked : (el.type === 'number' || el.type === 'range') ? +el.value : el.value;
       if (el.type === 'number' && (!isFinite(v) || v <= 0)) return;
@@ -53,7 +53,9 @@
       if (k === 'glueTabs') updateVisibility();
       if (k === 'fontTitle' || k === 'fontBody') { onFontChange(k, v); return; }
       PIPE_KEYS.includes(k) ? schedulePipe() : scheduleRender();
-    });
+    };
+    el.addEventListener('input', onInput);
+    if (el.tagName === 'SELECT') el.addEventListener('change', onInput);
   });
 
   function markPreset() { $$('#presets button').forEach(b => b.classList.toggle('on', b.dataset.preset === S.preset)); }
@@ -321,11 +323,10 @@
     syncFontSpecs(); scheduleRender();
     const entry = FM.BUILTIN.find(x => x.id === id);
     if (entry && entry.group === 'web') {
-      setFontStatus(`Cargando ${entry.label}…`);
       const res = await FM.ensureLoaded(id);
       if (S[k] === id) {
         syncFontSpecs(); scheduleRender();
-        setFontStatus(res.ok ? '' : `Sin conexión: usando fuente alternativa para ${entry.label}.`);
+        setFontStatus(res.ok ? '' : `Sin conexión para embeber ${entry.label} en PDF/PNG.`);
       }
     } else setFontStatus('');
   }
@@ -348,8 +349,6 @@
     } else setFontStatus('');
   }
   const fontDrop = $('#fontDrop'), fontFile = $('#fontFile');
-  fontDrop.addEventListener('click', () => fontFile.click());
-  fontDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fontFile.click(); } });
   fontFile.addEventListener('change', () => { handleFontFiles(fontFile.files); fontFile.value = ''; });
   fontDrop.addEventListener('dragover', e => { e.preventDefault(); fontDrop.classList.add('drag'); });
   fontDrop.addEventListener('dragleave', () => fontDrop.classList.remove('drag'));
